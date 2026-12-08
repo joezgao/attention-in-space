@@ -419,7 +419,11 @@ function setWriting(on) {
   writing = on; writeBtn.setAttribute('aria-pressed', String(on)); writeBtn.textContent = on ? 'Pause' : 'Write';
   if (on) { if (!busy) scheduleNext(); } else clearTimeout(genTimer);
 }
-writeBtn.addEventListener('click', () => setWriting(!writing));
+// Arrival writes on its own from 1.2 s to 10.2 s, relabelling this button each time. A visitor who read the old label
+// and clicks just after would get the opposite of what they asked for, so a click in the 1.5 s after an automatic
+// relabel is ignored. Later clicks toggle as usual.
+let autoLabelAt = -1e9, userPressed = false;
+writeBtn.addEventListener('click', () => { if (performance.now() - autoLabelAt < 1500) return; userPressed = true; setWriting(!writing); });
 function setInput(t) { input.value = t.slice(-400); input.scrollTop = input.scrollHeight; }
 input.addEventListener('input', () => {
   const clean = sanitize(input.value);
@@ -810,7 +814,7 @@ async function boot() {
   requestAnimationFrame(frame);
   // let it speak for a moment on arrival, then hand over
   if (!reduceMotion.matches && !/[?&]still\b/.test(location.search)) {
-    setTimeout(() => { setWriting(true); setTimeout(() => setWriting(false), 9000); }, 1200);
+    setTimeout(() => { setWriting(true); autoLabelAt = performance.now(); setTimeout(() => { if (writing && !userPressed) { setWriting(false); autoLabelAt = performance.now(); } }, 9000); }, 1200);
   }
   document.fonts && document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', () => {
     layout();   // the caption's height (which bounds the stack on a phone) can change when the fonts arrive
